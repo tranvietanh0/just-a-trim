@@ -37,6 +37,9 @@ export type Prop =
   | {kind: 'phone'; side: number; near: number; ringing: boolean}
   | {kind: 'notes'; time: number}
   | {kind: 'fly'; at: Point; time: number}
+  | {kind: 'drops'; side: number; time: number}
+  | {kind: 'screen'; near: number}
+  | {kind: 'yarn'; side: number; fall: number}
 export type Pose = {x: number; y: number; tilt: number}
 export type Fluff = {
   x: number
@@ -241,6 +244,12 @@ function drawFace(ctx: Ctx, face: Face, mood: Mood, look: Point): void {
     ctx.fillStyle = face.blush
     ctx.fill()
   }
+  if (face.extra === 'dog')
+    for (const dir of [-1, 1]) {
+      ctx.beginPath()
+      ctx.ellipse(dir * 0.56, 0.12, 0.13, 0.25, dir * 0.2, 0, Tau)
+      paint(ctx, face.hair[0])
+    }
   if (face.extra === 'freckles')
     for (const [x, y] of [
       [0.22, 0.2],
@@ -387,24 +396,93 @@ function drawFluff(ctx: Ctx, f: Fluff): void {
 
 function drawProp(ctx: Ctx, prop: Prop, pose: Pose): void {
   ctx.save()
-  if (prop.kind === 'phone') drawPhone(ctx, prop, pose)
-  else if (prop.kind === 'fly') drawFly(ctx, prop)
-  else
-    for (let i = 0; i < 3; i++) {
-      // Three symbols on a loop, each one drifting up and fading out.
-      const t = (prop.time / 1.8 + i / 3) % 1
-      const side = prop.kind === 'zzz' ? prop.side : i % 2 ? -1 : 1
-      if (prop.time / 1.8 < (3 - i) / 3 - 0.34) continue
-      ctx.globalAlpha = Math.min(1, t * 6, (1 - t) * 3)
-      symbol(
-        ctx,
-        prop.kind === 'zzz' ? 'Z' : '♪',
-        side * (0.95 + 0.2 * Math.sin(t * 5 + i)),
-        0.35 - t * 1.1,
-        0.2 + t * 0.14,
-      )
-    }
+  switch (prop.kind) {
+    case 'phone':
+      drawPhone(ctx, prop, pose)
+      break
+    case 'fly':
+      drawFly(ctx, prop)
+      break
+    case 'drops':
+      drawDrops(ctx, prop)
+      break
+    case 'screen':
+      drawScreen(ctx, prop, pose)
+      break
+    case 'yarn':
+      drawYarn(ctx, prop)
+      break
+    default:
+      drawSymbols(ctx, prop)
+  }
   ctx.restore()
+}
+
+function drawSymbols(
+  ctx: Ctx,
+  prop: Extract<Prop, {kind: 'zzz' | 'notes'}>,
+): void {
+  for (let i = 0; i < 3; i++) {
+    // Three symbols on a loop, each one drifting up and fading out.
+    const t = (prop.time / 1.8 + i / 3) % 1
+    const side = prop.kind === 'zzz' ? prop.side : i % 2 ? -1 : 1
+    if (prop.time / 1.8 < (3 - i) / 3 - 0.34) continue
+    ctx.globalAlpha = Math.min(1, t * 6, (1 - t) * 3)
+    symbol(
+      ctx,
+      prop.kind === 'zzz' ? 'Z' : '♪',
+      side * (0.95 + 0.2 * Math.sin(t * 5 + i)),
+      0.35 - t * 1.1,
+      0.2 + t * 0.14,
+    )
+  }
+}
+
+/** Water flicked off the ears, arcing out and down. */
+function drawDrops(
+  ctx: Ctx,
+  {side, time}: Extract<Prop, {kind: 'drops'}>,
+): void {
+  for (let i = 0; i < 3; i++) {
+    const t = (time / 0.9 + i / 3) % 1
+    ctx.globalAlpha = Math.min(1, (1 - t) * 3)
+    dot(ctx, side * (0.45 + 0.5 * t), -0.1 + 0.7 * t * t, 0.035, '#7fd3ff')
+  }
+}
+
+/** A phone held low in the lap, slid up in front of the customer. */
+function drawScreen(
+  ctx: Ctx,
+  {near}: Extract<Prop, {kind: 'screen'}>,
+  pose: Pose,
+): void {
+  const away = {x: 0, y: 1.5}
+  const low = fromHead({x: 0, y: 0.7}, pose)
+  ctx.translate(
+    away.x + (low.x - away.x) * near,
+    away.y + (low.y - away.y) * near,
+  )
+  ctx.rotate(pose.tilt)
+  ctx.beginPath()
+  ctx.roundRect(-0.17, -0.28, 0.34, 0.56, 0.05)
+  paint(ctx, '#3b3557')
+  ctx.beginPath()
+  ctx.roundRect(-0.14, -0.24, 0.28, 0.48, 0.03)
+  ctx.fillStyle = '#bfe8f5'
+  ctx.fill()
+}
+
+/** A ball of wool in the lap, which falls to the floor and rolls. */
+function drawYarn(ctx: Ctx, {side, fall}: Extract<Prop, {kind: 'yarn'}>): void {
+  const x = side * (0.6 + 0.5 * fall)
+  const y = 0.6 + (FloorY - 0.6) * fall
+  ctx.beginPath()
+  ctx.arc(x, y, 0.09, 0, Tau)
+  paint(ctx, '#ff6fa0')
+  ctx.beginPath()
+  ctx.moveTo(x - 0.06, y - 0.03)
+  ctx.quadraticCurveTo(x, y + 0.06, x + 0.07, y - 0.02)
+  line(ctx, Ink, 0.02)
 }
 
 function symbol(

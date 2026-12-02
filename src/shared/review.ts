@@ -46,6 +46,10 @@ const Excuses: {[habit in Habit]: string} = {
   dance: 'The song was good. That is all I can say.',
   fly: 'The fly has better hair than me now.',
   giggle: 'I was laughing. I am not laughing now.',
+  shake: 'I am a dog. Dogs shake. Nobody asked me first.',
+  scroll: 'Our wedding photos came in. I could not look up.',
+  wriggle: 'He is three. Nobody told him the chair is for sitting.',
+  knit: 'I dropped my yarn and went down after it. Twice.',
 }
 
 export function review(customer: Customer, score: number): string {

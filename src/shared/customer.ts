@@ -8,13 +8,23 @@ export type Face = {
   jaw: number
   eyes: number
   nose: 'round' | 'long' | 'wide'
-  extra: 'none' | 'glasses' | 'moustache' | 'freckles'
+  extra: 'none' | 'glasses' | 'moustache' | 'freckles' | 'dog'
   hair: readonly [string, string, string]
   cape: string
 }
 
 /** What a customer does instead of sitting still. */
-export type Habit = 'sneeze' | 'nap' | 'phone' | 'dance' | 'fly' | 'giggle'
+export type Habit =
+  | 'sneeze'
+  | 'nap'
+  | 'phone'
+  | 'dance'
+  | 'fly'
+  | 'giggle'
+  | 'shake'
+  | 'scroll'
+  | 'wriggle'
+  | 'knit'
 
 export type Customer = {
   day: number
@@ -125,6 +135,66 @@ const People: readonly Person[] = [
       cape: '#7a4fc4',
     },
     texture: {curl: 0.015, droop: 0.1},
+  },
+  {
+    name: 'Biscuit',
+    habit: 'shake',
+    face: {
+      skin: '#d9a066',
+      blush: '#c98a55',
+      jaw: 0.98,
+      eyes: 0.095,
+      nose: 'round',
+      extra: 'dog',
+      hair: ['#8a5a2b', '#b07a43', '#6b4220'],
+      cape: '#6e56d1',
+    },
+    texture: {curl: 0.03, droop: 0.02},
+  },
+  {
+    name: 'Chloe',
+    habit: 'scroll',
+    face: {
+      skin: '#f7d2b4',
+      blush: '#f09c8c',
+      jaw: 0.96,
+      eyes: 0.1,
+      nose: 'long',
+      extra: 'none',
+      hair: ['#e0b45a', '#f1cf7f', '#b78d37'],
+      cape: '#f06aa0',
+    },
+    texture: {curl: 0.02, droop: 0.09},
+  },
+  {
+    name: 'Ollie',
+    habit: 'wriggle',
+    face: {
+      skin: '#e9b48f',
+      blush: '#e88f7a',
+      jaw: 0.78,
+      eyes: 0.13,
+      nose: 'round',
+      extra: 'freckles',
+      hair: ['#7a4a2a', '#9a6638', '#5c3619'],
+      cape: '#4ec47a',
+    },
+    texture: {curl: 0.06, droop: 0.01},
+  },
+  {
+    name: 'Granny Ruth',
+    habit: 'knit',
+    face: {
+      skin: '#e8c2a2',
+      blush: '#dc9e8a',
+      jaw: 0.92,
+      eyes: 0.09,
+      nose: 'long',
+      extra: 'glasses',
+      hair: ['#d9dde6', '#eef1f6', '#b3b9c6'],
+      cape: '#9c3d8f',
+    },
+    texture: {curl: 0.04, droop: 0.07},
   },
 ]
 

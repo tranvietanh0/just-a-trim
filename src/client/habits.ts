@@ -4,13 +4,19 @@ import type {Mood, Pose, Prop} from './draw.ts'
 import {
   playBeat,
   playBuzz,
+  playClick,
   playGiggle,
   playInhale,
   playMumble,
+  playPant,
+  playPing,
+  playPlop,
   playRing,
+  playShake,
   playSneeze,
   playSnore,
   playSnort,
+  playSqueal,
 } from './sound.ts'
 
 type Move = {
@@ -182,6 +188,85 @@ export const Routines: {[habit in Habit]: Routine} = {
           y: shake * (0.05 - Math.abs(Math.sin(t * 12)) * 0.09),
           tilt: shake * (0.14 * dir + Math.sin(t * 12) * 0.05),
         },
+      }
+    },
+  },
+  shake: {
+    seconds: 3.4,
+    cues: [
+      {at: 0, play: playPant},
+      {at: 0.9, play: playPant},
+      {at: 1.6, play: playShake},
+    ],
+    move(t, dir) {
+      if (t < 1.6)
+        return {
+          mood: 'talk',
+          pose: {x: 0, y: -Math.abs(Math.sin(t * 14)) * 0.02, tilt: 0},
+        }
+      // A fast side to side wobble, then a stop.
+      const wobble = hold(t - 1.6, 1.6, 0.2)
+      return {
+        mood: 'ouch',
+        pose: {
+          x: wobble * Math.sin(t * 46) * 0.05,
+          y: 0,
+          tilt: wobble * Math.sin(t * 23) * 0.3 * dir,
+        },
+        prop: {kind: 'drops', side: dir, time: t},
+      }
+    },
+  },
+  scroll: {
+    seconds: 4.6,
+    cues: [
+      {at: 0, play: playPing},
+      {at: 1.2, play: playPing},
+    ],
+    move(t, dir) {
+      // The head drops to the screen and stays there.
+      const dip = hold(t - 1.5, 3.1, 0.5)
+      return {
+        mood: 'calm',
+        pose: {x: 0, y: dip * 0.16, tilt: dip * 0.22 * dir},
+        prop: {kind: 'screen', near: hold(t, 4.6, 0.6)},
+      }
+    },
+  },
+  wriggle: {
+    seconds: 3.6,
+    cues: [
+      {at: 0, play: playSqueal},
+      {at: 0.9, play: playSqueal},
+    ],
+    move(t) {
+      // Sitting still is not on the menu. Bounce, then wriggle.
+      const wild = hold(t - 1, 2.6, 0.4)
+      return {
+        mood: t < 1 ? 'calm' : 'thrilled',
+        pose: {
+          x: wild * Math.sin(t * 15) * 0.07,
+          y: -wild * Math.abs(Math.sin(t * 9)) * 0.08,
+          tilt: wild * Math.sin(t * 15 + 1) * 0.12,
+        },
+      }
+    },
+  },
+  knit: {
+    seconds: 4.2,
+    cues: [
+      {at: 0, play: playClick},
+      {at: 0.45, play: playClick},
+      {at: 0.9, play: playClick},
+      {at: 1.3, play: playPlop},
+    ],
+    move(t, dir) {
+      // The wool drops at 1.3s, then she leans down to fetch it.
+      const dip = hold(t - 1.6, 2.2, 0.6)
+      return {
+        mood: dip > 0.5 ? 'talk' : 'calm',
+        pose: {x: dip * 0.05 * dir, y: dip * 0.16, tilt: dip * 0.3 * dir},
+        prop: {kind: 'yarn', side: dir, fall: ease((t - 1.3) / 0.9)},
       }
     },
   },

@@ -132,6 +132,49 @@ export function playGiggle(): void {
     )
 }
 
+/** Short, breathy pants, the warning before a dog shakes. */
+export function playPant(): void {
+  const ctx = ready()
+  if (!ctx) return
+  for (let i = 0; i < 4; i++)
+    noise(ctx, ctx.currentTime + i * 0.22, 0.12, 0.25, 1400, 700)
+}
+
+export function playShake(): void {
+  const ctx = ready()
+  if (!ctx) return
+  noise(ctx, ctx.currentTime, 0.5, 0.5, 300, 2600)
+  tone(ctx, 90, ctx.currentTime, 0.4, 0.15, 'sine', 60)
+}
+
+/** A phone notification, two quick pings. */
+export function playPing(): void {
+  const ctx = ready()
+  if (!ctx) return
+  tone(ctx, 1560, ctx.currentTime, 0.12, 0.12, 'sine')
+  tone(ctx, 1960, ctx.currentTime + 0.12, 0.2, 0.12, 'sine')
+}
+
+export function playSqueal(): void {
+  const ctx = ready()
+  if (!ctx) return
+  tone(ctx, 700, ctx.currentTime, 0.35, 0.16, 'triangle', 1300)
+}
+
+/** A knitting needle tick. */
+export function playClick(): void {
+  const ctx = ready()
+  if (!ctx) return
+  noise(ctx, ctx.currentTime, 0.025, 0.5, 3200, 2400)
+}
+
+/** A ball of wool landing on the floor. */
+export function playPlop(): void {
+  const ctx = ready()
+  if (!ctx) return
+  tone(ctx, 260, ctx.currentTime, 0.22, 0.3, 'sine', 90)
+}
+
 export function playReview(stars: number): void {
   const ctx = ready()
   if (!ctx) return

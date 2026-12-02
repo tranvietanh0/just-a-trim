@@ -15,7 +15,9 @@ disaster and asks for the same.
    **Fine** is for the edges. Hair does not grow back.
 4. Watch the customer. Nobody sits still. Gary sneezes, Mabel nods off, Big Dean
    takes a phone call, Kofi hears a song he likes, Priya gets the giggles and Lars
-   cannot ignore a fly. If the clippers are on when the head moves, that counts.
+   cannot ignore a fly. Biscuit the dog pants, then shakes her head. Chloe
+   cannot put her phone down. Ollie wriggles and bounces, and Granny Ruth dives
+   after her dropped wool. If the clippers are on when the head moves, that counts.
 5. Tap **Show them** when you are done, or wait for the clock.
 
 You get a score out of 100%, a star rating and a review from the customer. A
