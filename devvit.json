@@ -41,5 +41,8 @@
     "reddit": {
       "asUser": ["SUBMIT_COMMENT"]
     }
+  },
+  "dev": {
+    "subreddit": "just_a_trim_dev"
   }
 }
