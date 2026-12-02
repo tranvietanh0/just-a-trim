@@ -1,4 +1,4 @@
-/** Tiny synthesized sounds, so there are no audio files to load. */
+/** Tiny synthesized sounds. Only the background music is a file. */
 let audio: AudioContext | undefined
 let muted = false
 let motor: {osc: OscillatorNode; gain: GainNode} | undefined
@@ -9,7 +9,7 @@ export function setMuted(next: boolean): void {
 }
 
 /** Browsers only allow audio after a tap, so call this from a pointer event. */
-function ready(): AudioContext | undefined {
+export function audioContext(): AudioContext | undefined {
   if (muted) return
   audio ??= new AudioContext()
   if (audio.state === 'suspended') void audio.resume()
@@ -23,7 +23,7 @@ export function setMotor(on: boolean, biting: boolean, razor = false): void {
       motor.gain.gain.setTargetAtTime(0, audio.currentTime, 0.03)
     return
   }
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   if (!motor) {
     const osc = new OscillatorNode(ctx, {type: 'sawtooth', frequency: 120})
@@ -47,7 +47,7 @@ export function setMotor(on: boolean, biting: boolean, razor = false): void {
 }
 
 export function playInhale(): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   ;[0, 0.45, 0.85].forEach((at, i) => {
     noise(ctx, ctx.currentTime + at, 0.22, 0.1 + i * 0.05, 900 + i * 500, 2400)
@@ -55,28 +55,28 @@ export function playInhale(): void {
 }
 
 export function playSneeze(): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   noise(ctx, ctx.currentTime, 0.38, 0.7, 3800, 500)
   tone(ctx, 340, ctx.currentTime, 0.2, 0.3, 'square', 120)
 }
 
 export function playSnore(): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   noise(ctx, ctx.currentTime, 0.7, 0.35, 220, 420)
   tone(ctx, 70, ctx.currentTime, 0.6, 0.12, 'sawtooth', 95)
 }
 
 export function playSnort(): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   noise(ctx, ctx.currentTime, 0.22, 0.6, 500, 1800)
   tone(ctx, 180, ctx.currentTime, 0.18, 0.2, 'square', 420)
 }
 
 export function playRing(): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   for (let i = 0; i < 8; i++)
     tone(
@@ -91,7 +91,7 @@ export function playRing(): void {
 
 /** Half a conversation, heard through a wall. */
 export function playMumble(): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   for (let i = 0; i < 5; i++) {
     const hz = 110 + Math.random() * 60
@@ -100,7 +100,7 @@ export function playMumble(): void {
 }
 
 export function playBeat(beat: number): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   if (beat % 2) noise(ctx, ctx.currentTime, 0.12, 0.35, 2600, 1500)
   else tone(ctx, 150, ctx.currentTime, 0.2, 0.45, 'sine', 45)
@@ -110,7 +110,7 @@ export function playBeat(beat: number): void {
 }
 
 export function playBuzz(): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   for (let i = 0; i < 5; i++)
     tone(
@@ -125,7 +125,7 @@ export function playBuzz(): void {
 }
 
 export function playGiggle(): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   for (let i = 0; i < 5; i++)
     tone(
@@ -141,14 +141,14 @@ export function playGiggle(): void {
 
 /** Short, breathy pants, the warning before a dog shakes. */
 export function playPant(): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   for (let i = 0; i < 4; i++)
     noise(ctx, ctx.currentTime + i * 0.22, 0.12, 0.25, 1400, 700)
 }
 
 export function playShake(): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   noise(ctx, ctx.currentTime, 0.5, 0.5, 300, 2600)
   tone(ctx, 90, ctx.currentTime, 0.4, 0.15, 'sine', 60)
@@ -156,34 +156,34 @@ export function playShake(): void {
 
 /** A phone notification, two quick pings. */
 export function playPing(): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   tone(ctx, 1560, ctx.currentTime, 0.12, 0.12, 'sine')
   tone(ctx, 1960, ctx.currentTime + 0.12, 0.2, 0.12, 'sine')
 }
 
 export function playSqueal(): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   tone(ctx, 700, ctx.currentTime, 0.35, 0.16, 'triangle', 1300)
 }
 
 /** A knitting needle tick. */
 export function playClick(): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   noise(ctx, ctx.currentTime, 0.025, 0.5, 3200, 2400)
 }
 
 /** A ball of wool landing on the floor. */
 export function playPlop(): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   tone(ctx, 260, ctx.currentTime, 0.22, 0.3, 'sine', 90)
 }
 
 export function playReview(stars: number): void {
-  const ctx = ready()
+  const ctx = audioContext()
   if (!ctx) return
   const scale = [392, 494, 587, 784, 988]
   for (let i = 0; i < stars; i++)

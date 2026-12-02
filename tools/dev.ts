@@ -16,6 +16,7 @@ const Types: {[ext: string]: string} = {
   '.css': 'text/css',
   '.html': 'text/html',
   '.js': 'text/javascript',
+  '.mp3': 'audio/mpeg',
   '.png': 'image/png',
   '.woff2': 'font/woff2',
 }

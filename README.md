@@ -87,5 +87,6 @@ npm run playtest    # run it in a real test subreddit
 The server works out the score again from the haircut it receives and does not
 trust a score sent by the browser.
 
-All drawing and sound is made in code. The app starts from Reddit's official
+All drawing and sound effects are made in code. The background music is
+[Catchy Swing](https://opengameart.org/content/catchy-swing) by Doge (CC0). The app starts from Reddit's official
 Devvit template.

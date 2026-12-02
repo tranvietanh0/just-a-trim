@@ -38,6 +38,7 @@ import {
 } from './draw.ts'
 import {fetchShop, sendCut, sendShare} from './fetch.ts'
 import {Routines} from './habits.ts'
+import {startMusic, steerMusic, stopMusic} from './music.ts'
 import {$, context, portrait, reaction, still} from './page.ts'
 import {playReview, setMotor, setMuted} from './sound.ts'
 import {showWall} from './wall.ts'
@@ -165,6 +166,10 @@ function frame(now: number): void {
     showTime()
     if (clock >= cutSeconds) finish()
   }
+  steerMusic(
+    phase === 'cutting' && pressing,
+    phase === 'cutting' ? Math.max(0, (clock - cutSeconds + 10) / 10) : 0,
+  )
   settleFluff(dt)
   if (!$('shop').hidden && customer) {
     const time = now / 1000
@@ -459,8 +464,12 @@ $('mute').addEventListener('click', () => {
   $('mute').setAttribute('aria-pressed', `${off}`)
   $('mute').textContent = off ? 'Sound off' : 'Sound on'
   setMuted(off)
+  if (off) stopMusic()
+  else startMusic()
 })
 
+// The first tap anywhere starts the band; later taps do nothing.
+document.addEventListener('pointerdown', startMusic)
 new ResizeObserver(resize).observe(chair)
 void openShop()
 requestAnimationFrame(now => {
