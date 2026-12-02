@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Just a Trim</title>
+    <link rel="stylesheet" href="game.css">
+    <link rel="modulepreload" href="game.js">
+  </head>
+  <body>
+    <header>
+      <h1>Just a Trim</h1>
+      <span id="day"></span>
+      <button id="mute" type="button" aria-pressed="false">Sound on</button>
+    </header>
+
+    <main id="door" hidden>
+      <p id="door-note"></p>
+      <div class="tools">
+        <button id="knock" class="main" type="button" hidden>Try again</button>
+      </div>
+    </main>
+
+    <main id="shop" hidden>
+      <section class="request">
+        <figure class="photo">
+          <canvas id="photo"></canvas>
+          <figcaption id="style"></figcaption>
+        </figure>
+        <p class="bubble"><b id="name"></b> <span id="ask"></span></p>
+      </section>
+      <div class="mirror">
+        <canvas
+          id="chair"
+          aria-label="The customer. Press and drag to run the clippers through their hair."
+        ></canvas>
+      </div>
+      <div id="timer"><span id="time"></span></div>
+      <section class="tools">
+        <button id="wide" type="button" aria-pressed="true">Wide</button>
+        <button id="fine" type="button" aria-pressed="false">Fine</button>
+        <button id="finish" class="main" type="button">Show them</button>
+      </section>
+    </main>
+
+    <main id="review" hidden>
+      <section class="pair">
+        <figure class="photo">
+          <canvas id="asked"></canvas>
+          <figcaption>Asked for</figcaption>
+        </figure>
+        <figure class="photo">
+          <canvas id="got"></canvas>
+          <figcaption>Got</figcaption>
+        </figure>
+      </section>
+      <section class="card">
+        <p class="rating">
+          <span id="stars" role="img"></span> <b id="score"></b>
+        </p>
+        <p id="quote"></p>
+        <p id="by"></p>
+      </section>
+      <p id="standing" aria-live="polite"></p>
+      <section class="tools wrap">
+        <button id="retry" class="main" type="button" hidden>
+          Hang it again
+        </button>
+        <button id="to-wall" class="main" type="button">See the wall</button>
+        <button id="next" class="main" type="button">Next customer</button>
+        <button id="share" type="button">Post to comments</button>
+        <button id="again" type="button">Practise</button>
+      </section>
+    </main>
+
+    <main id="wall" hidden>
+      <h2 id="wall-title">The wall</h2>
+      <p id="wall-note" aria-live="polite"></p>
+      <ul id="photos"></ul>
+      <div class="tools">
+        <button id="back" class="main" type="button">Back to my cut</button>
+      </div>
+    </main>
+    <script src="game.js" type="module"></script>
+  </body>
+</html>

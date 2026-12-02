@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Just a Trim</title>
+    <link rel="stylesheet" href="game.css">
+    <link rel="modulepreload" href="splash.js">
+  </head>
+  <body class="splash">
+    <header>
+      <h1>Just a Trim</h1>
+      <span id="day"></span>
+      <span id="players"></span>
+    </header>
+    <main>
+      <div class="window">
+        <canvas id="now"></canvas>
+        <figure class="photo">
+          <canvas id="photo"></canvas>
+          <figcaption id="style"></figcaption>
+        </figure>
+      </div>
+      <p class="bubble"><b id="name"></b> <span id="ask"></span></p>
+      <div class="tools">
+        <button id="start" class="main" type="button">Open the shop</button>
+      </div>
+    </main>
+    <script src="splash.js" type="module"></script>
+  </body>
+</html>

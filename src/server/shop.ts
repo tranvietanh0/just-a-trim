@@ -1,0 +1,209 @@
+import {context, reddit} from '@devvit/web/server'
+import type {
+  CutReq,
+  CutRsp,
+  Request,
+  ShareRsp,
+  ShopRsp,
+  VoteReq,
+  VoteRsp,
+  WallRsp,
+} from '../shared/api.ts'
+import {type Customer, dailyCustomer, dayNumber} from '../shared/customer.ts'
+import {
+  Bins,
+  type Haircut,
+  isWorthAskingFor,
+  MaxReach,
+  scoreHaircut,
+} from '../shared/hair.ts'
+import {brag} from '../shared/review.ts'
+import {
+  dbAddCut,
+  dbClaimPost,
+  dbClaimShare,
+  dbCountPlayers,
+  dbExtendStreak,
+  dbGetCut,
+  dbGetInfamous,
+  dbGetRank,
+  dbGetRequest,
+  dbGetStreak,
+  dbGetVote,
+  dbGetWall,
+  dbHasShared,
+  dbReleasePost,
+  dbReleaseShare,
+  dbSetRequest,
+  dbVote,
+} from './db.ts'
+
+/** A problem to explain to the player, not a bug. */
+export class Refusal extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+/** Strand noise lets hair measure slightly longer than it was grown. */
+const GrowthSlack = 0.06
+
+const today = () => dayNumber(Date.now())
+
+/** Each post belongs to one day, so old posts keep their own customer. */
+function postDay(): number {
+  const day = context.postData?.day
+  return typeof day === 'number' ? day : today()
+}
+
+function player(): {id: string; name: string} {
+  const {userId, username} = context
+  if (!userId || !username) throw new Refusal(401, 'Log in to play for real.')
+  return {id: userId, name: username}
+}
+
+async function customerOf(day: number): Promise<Customer> {
+  return dailyCustomer(day, (await dbGetRequest(day)) ?? undefined)
+}
+
+export async function getShop(): Promise<ShopRsp> {
+  const day = postDay()
+  const {userId} = context
+  const [request, players, cut, shared, streak] = await Promise.all([
+    dbGetRequest(day),
+    dbCountPlayers(day),
+    userId ? dbGetCut(day, userId) : undefined,
+    userId ? dbHasShared(day, userId) : false,
+    userId ? dbGetStreak(today(), userId) : 0,
+  ])
+  return {
+    day,
+    open: day === today(),
+    request: request ?? null,
+    signedIn: !!userId,
+    mine: cut ? {cut: cut.cut, score: cut.score, shared} : null,
+    players,
+    streak,
+  }
+}
+
+export async function submitCut(req: CutReq): Promise<CutRsp> {
+  const day = postDay()
+  const {id, name} = player()
+  const customer = await customerOf(day)
+  const cut = checkCut(req.cut, customer.before)
+  const score = scoreHaircut(cut, customer.asked, customer.before)
+  if (!(await dbAddCut(day, id, {name, cut, score})))
+    throw new Refusal(409, 'You already cut this customer’s hair.')
+  const streak =
+    day === today()
+      ? await dbExtendStreak(day, id)
+      : await dbGetStreak(today(), id)
+  const [rank, players] = await Promise.all([
+    dbGetRank(day, id),
+    dbCountPlayers(day),
+  ])
+  return {score, rank, players, streak}
+}
+
+function checkCut(cut: unknown, before: Readonly<Haircut>): Haircut {
+  if (!Array.isArray(cut) || cut.length !== Bins)
+    throw new Refusal(400, 'That is not a haircut.')
+  return cut.map((reach: unknown, i) => {
+    const most = Math.min(MaxReach, before[i] ?? 0) + GrowthSlack
+    if (typeof reach !== 'number' || !(reach >= 0 && reach <= most))
+      throw new Refusal(400, 'Hair does not grow back.')
+    return Math.round(reach * 1000) / 1000
+  })
+}
+
+export async function getWall(): Promise<WallRsp> {
+  const day = postDay()
+  const {userId} = context
+  const [entries, players, votedFor] = await Promise.all([
+    dbGetWall(day, userId),
+    dbCountPlayers(day),
+    userId ? dbGetVote(day, userId) : undefined,
+  ])
+  return {entries, players, votedFor: votedFor ?? null}
+}
+
+export async function castVote(req: VoteReq): Promise<VoteRsp> {
+  const day = postDay()
+  const {id} = player()
+  if (day !== today()) throw new Refusal(409, 'Voting closed at midnight UTC.')
+  if (req.id === id) throw new Refusal(400, 'You cannot vote for yourself.')
+  const [mine, target] = await Promise.all([
+    dbGetCut(day, id),
+    dbGetCut(day, `${req.id}`),
+  ])
+  if (!mine) throw new Refusal(403, 'Cut some hair first.')
+  if (!target) throw new Refusal(404, 'That haircut is gone.')
+  await dbVote(day, id, req.id)
+  return {votedFor: req.id}
+}
+
+/** Comments as the player, only ever from their own tap on Share. */
+export async function shareCut(): Promise<ShareRsp> {
+  const day = postDay()
+  const {id} = player()
+  const {postId} = context
+  if (!postId) throw Error('no post to comment on')
+  const mine = await dbGetCut(day, id)
+  if (!mine) throw new Refusal(403, 'Cut some hair first.')
+  if (!(await dbClaimShare(day, id))) return {shared: true}
+  try {
+    await reddit.submitComment({
+      id: postId,
+      text: brag(await customerOf(day), mine.score),
+      runAs: 'USER',
+    })
+  } catch (err) {
+    await dbReleaseShare(day, id)
+    throw err
+  }
+  return {shared: true}
+}
+
+/** Open the shop for the day. Safe to call twice; only one post is made. */
+export async function openShop(): Promise<{url: string} | undefined> {
+  const day = today()
+  if (!(await dbClaimPost(day))) return
+  try {
+    const request = await chooseRequest(day)
+    if (request) await dbSetRequest(day, request)
+    return await postShop(day)
+  } catch (err) {
+    await dbReleasePost(day)
+    throw err
+  }
+}
+
+/** Another post for the same day, for moderators who want one. */
+export async function repostShop(): Promise<{url: string}> {
+  return (await openShop()) ?? postShop(today())
+}
+
+async function postShop(day: number): Promise<{url: string}> {
+  const customer = await customerOf(day)
+  return reddit.submitCustomPost({
+    title: `Day ${day}: ${customer.name} wants ${customer.style}`,
+    postData: {day},
+    styles: {backgroundColor: '#5B74D6FF', backgroundColorDark: '#5B74D6FF'},
+    textFallback: {
+      text: `${customer.name} has sat down and asked for ${customer.style}. Open this post in the Reddit app or on reddit.com to pick up the clippers.`,
+    },
+  })
+}
+
+/** Yesterday's most voted disaster that is still a challenge to copy. */
+async function chooseRequest(day: number): Promise<Request | undefined> {
+  const before = dailyCustomer(day).before
+  const worst = (await dbGetInfamous(day - 1)).find(entry =>
+    isWorthAskingFor(entry.cut, before),
+  )
+  if (!worst) return
+  return {cut: worst.cut, by: worst.name, on: dailyCustomer(day - 1).name}
+}
