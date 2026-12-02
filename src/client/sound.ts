@@ -54,6 +54,84 @@ export function playSneeze(): void {
   tone(ctx, 340, ctx.currentTime, 0.2, 0.3, 'square', 120)
 }
 
+export function playSnore(): void {
+  const ctx = ready()
+  if (!ctx) return
+  noise(ctx, ctx.currentTime, 0.7, 0.35, 220, 420)
+  tone(ctx, 70, ctx.currentTime, 0.6, 0.12, 'sawtooth', 95)
+}
+
+export function playSnort(): void {
+  const ctx = ready()
+  if (!ctx) return
+  noise(ctx, ctx.currentTime, 0.22, 0.6, 500, 1800)
+  tone(ctx, 180, ctx.currentTime, 0.18, 0.2, 'square', 420)
+}
+
+export function playRing(): void {
+  const ctx = ready()
+  if (!ctx) return
+  for (let i = 0; i < 8; i++)
+    tone(
+      ctx,
+      i % 2 ? 1320 : 1050,
+      ctx.currentTime + i * 0.07 + (i > 3 ? 0.16 : 0),
+      0.08,
+      0.1,
+      'square',
+    )
+}
+
+/** Half a conversation, heard through a wall. */
+export function playMumble(): void {
+  const ctx = ready()
+  if (!ctx) return
+  for (let i = 0; i < 5; i++) {
+    const hz = 110 + Math.random() * 60
+    tone(ctx, hz, ctx.currentTime + i * 0.14, 0.13, 0.16, 'triangle', hz * 0.85)
+  }
+}
+
+export function playBeat(beat: number): void {
+  const ctx = ready()
+  if (!ctx) return
+  if (beat % 2) noise(ctx, ctx.currentTime, 0.12, 0.35, 2600, 1500)
+  else tone(ctx, 150, ctx.currentTime, 0.2, 0.45, 'sine', 45)
+  const bass = [98, 98, 117, 131][beat % 4] ?? 98
+  tone(ctx, bass, ctx.currentTime + 0.25, 0.18, 0.2, 'triangle')
+  noise(ctx, ctx.currentTime + 0.25, 0.04, 0.2, 7000, 6000)
+}
+
+export function playBuzz(): void {
+  const ctx = ready()
+  if (!ctx) return
+  for (let i = 0; i < 5; i++)
+    tone(
+      ctx,
+      i % 2 ? 250 : 205,
+      ctx.currentTime + i * 0.82,
+      0.85,
+      0.05,
+      'sawtooth',
+      i % 2 ? 205 : 250,
+    )
+}
+
+export function playGiggle(): void {
+  const ctx = ready()
+  if (!ctx) return
+  for (let i = 0; i < 5; i++)
+    tone(
+      ctx,
+      560 - i * 35,
+      ctx.currentTime + i * 0.15,
+      0.1,
+      0.16,
+      'triangle',
+      430 - i * 30,
+    )
+}
+
 export function playReview(stars: number): void {
   const ctx = ready()
   if (!ctx) return

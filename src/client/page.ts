@@ -26,6 +26,7 @@ export function still(customer: Customer, strands: readonly Strand[]): Scene {
     look: {x: 0, y: 0},
     sway: 0,
     fluff: [],
+    prop: undefined,
     tool: undefined,
     answer: undefined,
     zoom: 1,

@@ -13,6 +13,9 @@ export type Face = {
   cape: string
 }
 
+/** What a customer does instead of sitting still. */
+export type Habit = 'sneeze' | 'nap' | 'phone' | 'dance' | 'fly' | 'giggle'
+
 export type Customer = {
   day: number
   name: string
@@ -23,17 +26,19 @@ export type Customer = {
   ask: string
   before: Haircut
   asked: Haircut
-  /** Seconds into the cut at which the customer sneezes. */
-  sneezes: number[]
+  habit: Habit
+  /** Seconds into the cut at which the customer starts to move. */
+  acts: number[]
 }
 
 export const CutSeconds = 40
 
-type Person = {name: string; face: Face; texture: Texture}
+type Person = {name: string; habit: Habit; face: Face; texture: Texture}
 
 const People: readonly Person[] = [
   {
     name: 'Gary',
+    habit: 'sneeze',
     face: {
       skin: '#f6c9a0',
       blush: '#ef9a7d',
@@ -48,6 +53,7 @@ const People: readonly Person[] = [
   },
   {
     name: 'Priya',
+    habit: 'giggle',
     face: {
       skin: '#b9774a',
       blush: '#a25a36',
@@ -62,6 +68,7 @@ const People: readonly Person[] = [
   },
   {
     name: 'Big Dean',
+    habit: 'phone',
     face: {
       skin: '#f2b79b',
       blush: '#e58b74',
@@ -76,6 +83,7 @@ const People: readonly Person[] = [
   },
   {
     name: 'Mabel',
+    habit: 'nap',
     face: {
       skin: '#f9d9c3',
       blush: '#f2a9a0',
@@ -90,6 +98,7 @@ const People: readonly Person[] = [
   },
   {
     name: 'Kofi',
+    habit: 'dance',
     face: {
       skin: '#7c4a30',
       blush: '#693a24',
@@ -104,6 +113,7 @@ const People: readonly Person[] = [
   },
   {
     name: 'Lars',
+    habit: 'fly',
     face: {
       skin: '#fbdcc4',
       blush: '#f0a693',
@@ -172,6 +182,36 @@ const Styles: readonly Style[] = [
     ask: 'Just a trim. Same all over. Easy, right?',
     reach: () => 0.24,
   },
+  {
+    name: 'The Shark',
+    ask: 'One fin. I want the pool to myself.',
+    reach: x => 0.06 + (x > -0.4 && x < 0.2 ? 1.1 * (x + 0.4) : 0),
+  },
+  {
+    name: 'The Antenna',
+    ask: 'The signal in my flat is terrible.',
+    reach: x => (Math.abs(x) < 0.09 ? 0.76 : 0.08),
+  },
+  {
+    name: 'The Spaniel',
+    ask: 'My dog has ears like this and everyone loves him.',
+    reach: x => (Math.abs(x) > 0.62 ? 0.6 : 0.09),
+  },
+  {
+    name: 'The Castle',
+    ask: 'Medieval, but professional.',
+    reach: x => (Math.floor((x + 1) * 3.5) % 2 ? 0.14 : 0.48),
+  },
+  {
+    name: 'The Volcano',
+    ask: 'People say I have a temper. I want them warned.',
+    reach: x => 0.06 + 0.66 * bump(x, 0, 0.42) - 0.5 * bump(x, 0, 0.13),
+  },
+  {
+    name: 'The Stairs',
+    ask: 'The lift is broken and I want to talk about it.',
+    reach: x => 0.06 + 0.15 * Math.min(4, Math.floor((x + 1) * 2.5)),
+  },
 ]
 
 const DayMs = 86_400_000
@@ -206,7 +246,8 @@ export function dailyCustomer(day: number, request?: Request): Customer {
           : style.reach(((i + 0.5) / Bins) * 2 - 1),
       ),
     ),
-    sneezes: [range(rng, 8, 14), range(rng, 20, 26), range(rng, 31, 36)],
+    habit: person.habit,
+    acts: [range(rng, 5, 11), range(rng, 17, 23), range(rng, 29, 34)],
   }
 }
 

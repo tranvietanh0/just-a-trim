@@ -24,23 +24,17 @@ import {
   fromHead,
   type Mood,
   type Pose,
+  type Prop,
   StillPose,
   toHead,
   View,
 } from './draw.ts'
 import {fetchShop, sendCut, sendShare} from './fetch.ts'
+import {Routines} from './habits.ts'
 import {$, context, portrait, reaction, still} from './page.ts'
-import {
-  playInhale,
-  playReview,
-  playSneeze,
-  setMotor,
-  setMuted,
-} from './sound.ts'
+import {playReview, setMotor, setMuted} from './sound.ts'
 import {showWall} from './wall.ts'
 
-const WindupSeconds = 1.3
-const SneezeSeconds = 0.5
 const OuchSeconds = 0.7
 /** Strands lost in one frame before the customer notices. */
 const OuchStrands = 45
@@ -72,9 +66,11 @@ let clock = 0
 let pose: Pose = StillPose
 let mood: Mood = 'calm'
 let ouchUntil = 0
-let sneezed = 0
-let inhaled = 0
-let exhaled = 0
+/** How many of today's routines are over, and the next sound in this one. */
+let acted = 0
+let cue = 0
+let prop: Prop | undefined
+let watching: Point | undefined
 let fluff: Fluff[] = []
 let pointer: Point | undefined
 let pressing = false
@@ -122,9 +118,10 @@ function seat(): void {
   pose = StillPose
   mood = 'calm'
   ouchUntil = 0
-  sneezed = 0
-  inhaled = 0
-  exhaled = 0
+  acted = 0
+  cue = 0
+  prop = undefined
+  watching = undefined
   fluff = []
   pointer = undefined
   pressing = false
@@ -161,13 +158,15 @@ function frame(now: number): void {
   settleFluff(dt)
   if (!$('shop').hidden && customer) {
     const time = now / 1000
+    const focus = watching ?? pointer
     drawScene(chairCtx, chair.width, {
       ...still(customer, strands),
       pose,
       mood,
-      look: pointer ? toHead(pointer, pose) : {x: 0, y: 0},
+      look: focus ? toHead(focus, pose) : {x: 0, y: 0},
       sway: calm ? 0 : Math.sin(time * 1.7) * 0.05 + pose.x * 0.9,
       fluff,
+      prop,
       tool:
         pointer && phase !== 'done'
           ? {at: pointer, radius: Blades[blade], on: pressing, time}
@@ -177,48 +176,42 @@ function frame(now: number): void {
   requestAnimationFrame(frame)
 }
 
-/** Work out what the customer is doing: idling, winding up, or sneezing. */
+/** Work out what the customer is doing: idling, or halfway through a habit. */
 function act(): void {
-  const next = customer.sneezes[sneezed]
   pose = {
     x: Math.sin(clock * 0.9) * 0.025,
     y: Math.sin(clock * 1.3) * 0.012,
     tilt: Math.sin(clock * 0.7) * 0.025,
   }
   mood = clock < ouchUntil ? 'ouch' : 'calm'
-  if (next === undefined || clock < next - WindupSeconds) return
-  if (clock < next) {
-    if (inhaled <= sneezed) {
-      inhaled = sneezed + 1
-      playInhale()
-    }
-    const t = 1 - (next - clock) / WindupSeconds
-    mood = 'windup'
-    pose = {
-      x: pose.x + Math.sin(clock * 40) * 0.008 * t,
-      y: pose.y - 0.07 * t,
-      tilt: pose.tilt - 0.06 * t,
-    }
+  prop = watching = undefined
+  const start = customer.acts[acted]
+  if (start === undefined || clock < start) return
+  const routine = Routines[customer.habit]
+  const t = clock - start
+  if (t >= routine.seconds) {
+    acted++
+    cue = 0
     return
   }
-  const t = (clock - next) / SneezeSeconds
-  if (t >= 1) {
-    sneezed++
-    return
+  for (
+    let next = routine.cues[cue];
+    next && t >= next.at;
+    next = routine.cues[cue]
+  ) {
+    next.play()
+    cue++
   }
-  if (exhaled <= sneezed) {
-    exhaled = sneezed + 1
-    playSneeze()
-  }
-  mood = 'sneeze'
-  // Snap forward fast, recover slowly.
-  const push = Math.sin(Math.PI * Math.sqrt(t))
-  const dir = sneezed % 2 ? -1 : 1
+  const move = routine.move(t, acted % 2 ? -1 : 1)
   pose = {
-    x: pose.x + push * 0.2 * dir,
-    y: pose.y + push * 0.2,
-    tilt: pose.tilt + push * 0.22 * dir,
+    x: pose.x + move.pose.x,
+    y: pose.y + move.pose.y,
+    tilt: pose.tilt + move.pose.tilt,
   }
+  // A nick still hurts in the middle of a phone call.
+  if (mood === 'calm') mood = move.mood ?? 'calm'
+  prop = move.prop
+  watching = move.watch
 }
 
 /** Runs every frame, so a moving head can drive itself into a still blade. */

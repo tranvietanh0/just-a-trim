@@ -22,7 +22,21 @@ const StrandWidth = 0.03
 const Tau = Math.PI * 2
 const BackRows = 0.3
 
-export type Mood = 'calm' | 'windup' | 'sneeze' | 'ouch' | 'thrilled' | 'horror'
+export type Mood =
+  | 'calm'
+  | 'windup'
+  | 'sneeze'
+  | 'asleep'
+  | 'talk'
+  | 'ouch'
+  | 'thrilled'
+  | 'horror'
+/** `side` is -1 or 1, for the customer's left or right on screen. */
+export type Prop =
+  | {kind: 'zzz'; side: number; time: number}
+  | {kind: 'phone'; side: number; near: number; ringing: boolean}
+  | {kind: 'notes'; time: number}
+  | {kind: 'fly'; at: Point; time: number}
 export type Pose = {x: number; y: number; tilt: number}
 export type Fluff = {
   x: number
@@ -45,6 +59,7 @@ export type Scene = {
   look: Point
   sway: number
   fluff: readonly Fluff[]
+  prop: Prop | undefined
   tool: Tool | undefined
   /** Outline of what was asked for, shown at the end. */
   answer: Haircut | undefined
@@ -78,6 +93,7 @@ export function drawScene(ctx: Ctx, size: number, scene: Scene): void {
   ctx.restore()
 
   for (const f of scene.fluff) drawFluff(ctx, f)
+  if (scene.prop) drawProp(ctx, scene.prop, pose)
   if (scene.tool) drawClippers(ctx, scene.tool)
 }
 
@@ -248,7 +264,7 @@ function drawFace(ctx: Ctx, face: Face, mood: Mood, look: Point): void {
 }
 
 function drawEyes(ctx: Ctx, face: Face, mood: Mood, look: Point): void {
-  const shut = mood === 'sneeze' || mood === 'thrilled'
+  const shut = mood === 'sneeze' || mood === 'thrilled' || mood === 'asleep'
   const wide = mood === 'horror' || mood === 'ouch'
   const r = face.eyes * (wide ? 1.3 : 1)
   const far = Math.hypot(look.x, look.y) || 1
@@ -256,7 +272,7 @@ function drawEyes(ctx: Ctx, face: Face, mood: Mood, look: Point): void {
     const x = dir * 0.185
     const y = 0.04
     if (shut) {
-      const bend = mood === 'thrilled' ? -0.1 : 0
+      const bend = mood === 'thrilled' ? -0.1 : mood === 'asleep' ? 0.12 : 0
       ctx.beginPath()
       if (bend) {
         ctx.moveTo(x - r, y + 0.03)
@@ -329,7 +345,7 @@ function drawMouth(ctx: Ctx, mood: Mood): void {
     ctx.quadraticCurveTo(0.13, 0.56, 0, 0.56)
     ctx.quadraticCurveTo(-0.13, 0.56, -0.17, 0.39)
     paint(ctx, '#a82a3a')
-  } else if (mood === 'windup') {
+  } else if (mood === 'windup' || mood === 'talk' || mood === 'asleep') {
     ctx.ellipse(0, 0.44, 0.07, 0.05, 0, 0, Tau)
     paint(ctx, '#a82a3a')
   } else if (mood === 'ouch') {
@@ -367,6 +383,86 @@ function drawFluff(ctx: Ctx, f: Fluff): void {
   ctx.moveTo(f.x - dx, f.y - dy)
   ctx.quadraticCurveTo(f.x + dy * 0.5, f.y - dx * 0.5, f.x + dx, f.y + dy)
   line(ctx, f.color, 0.024)
+}
+
+function drawProp(ctx: Ctx, prop: Prop, pose: Pose): void {
+  ctx.save()
+  if (prop.kind === 'phone') drawPhone(ctx, prop, pose)
+  else if (prop.kind === 'fly') drawFly(ctx, prop)
+  else
+    for (let i = 0; i < 3; i++) {
+      // Three symbols on a loop, each one drifting up and fading out.
+      const t = (prop.time / 1.8 + i / 3) % 1
+      const side = prop.kind === 'zzz' ? prop.side : i % 2 ? -1 : 1
+      if (prop.time / 1.8 < (3 - i) / 3 - 0.34) continue
+      ctx.globalAlpha = Math.min(1, t * 6, (1 - t) * 3)
+      symbol(
+        ctx,
+        prop.kind === 'zzz' ? 'Z' : '♪',
+        side * (0.95 + 0.2 * Math.sin(t * 5 + i)),
+        0.35 - t * 1.1,
+        0.2 + t * 0.14,
+      )
+    }
+  ctx.restore()
+}
+
+function symbol(
+  ctx: Ctx,
+  text: string,
+  x: number,
+  y: number,
+  size: number,
+): void {
+  // Canvas text needs whole pixels, so write it big and shrink the canvas.
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(size / 100, size / 100)
+  ctx.font = '900 100px Grandstander, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.strokeStyle = Ink
+  ctx.lineWidth = 26
+  ctx.strokeText(text, 0, 0)
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText(text, 0, 0)
+  ctx.restore()
+}
+
+function drawPhone(
+  ctx: Ctx,
+  {side, near, ringing}: Extract<Prop, {kind: 'phone'}>,
+  pose: Pose,
+): void {
+  const ear = fromHead({x: 0.6 * side, y: 0.16}, pose)
+  const away = {x: 1.1 * side, y: 1.5}
+  ctx.translate(
+    away.x + (ear.x - away.x) * near,
+    away.y + (ear.y - away.y) * near,
+  )
+  ctx.rotate(pose.tilt - 0.12 * side)
+  if (ringing) ctx.rotate(Math.sin(near * 60) * 0.08)
+  ctx.beginPath()
+  ctx.roundRect(-0.09, -0.26, 0.18, 0.5, 0.04)
+  paint(ctx, '#3b3557')
+  ctx.beginPath()
+  ctx.roundRect(-0.055, -0.21, 0.11, 0.36, 0.02)
+  ctx.fillStyle = ringing ? '#7dffb2' : '#bfe8f5'
+  ctx.fill()
+}
+
+function drawFly(ctx: Ctx, {at, time}: Extract<Prop, {kind: 'fly'}>): void {
+  ctx.translate(at.x, at.y)
+  ctx.scale(1.6, 1.6)
+  const flap = 0.35 + 0.35 * Math.abs(Math.sin(time * 55))
+  for (const dir of [-1, 1]) {
+    ctx.beginPath()
+    ctx.ellipse(dir * 0.06, -0.06, 0.075, 0.04, -dir * flap, 0, Tau)
+    ctx.fillStyle = 'rgb(255 255 255 / 85%)'
+    ctx.fill()
+    line(ctx, Ink, 0.014)
+  }
+  dot(ctx, 0, 0, 0.055, Ink)
+  for (const dir of [-1, 1]) dot(ctx, dir * 0.028, -0.02, 0.02, '#ef5a4a')
 }
 
 function drawClippers(ctx: Ctx, {at, radius, on, time}: Tool): void {

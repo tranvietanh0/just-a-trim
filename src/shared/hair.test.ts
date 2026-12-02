@@ -52,7 +52,7 @@ test('every request can be cut from the hair the customer walked in with', () =>
   for (let day = 1; day <= 60; day++) {
     const c = dailyCustomer(day)
     assert.ok(c.asked.every((want, i) => want <= (c.before[i] ?? 0)))
-    assert.ok(c.sneezes.every(t => t > 0 && t < CutSeconds))
+    assert.ok(c.acts.every(t => t > 0 && t < CutSeconds - 5))
   }
 })
 

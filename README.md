@@ -13,7 +13,9 @@ disaster and asks for the same.
 2. Look at the photo in the corner. That is what the customer wants.
 3. Press and drag through the hair to cut it. **Wide** takes off a lot,
    **Fine** is for the edges. Hair does not grow back.
-4. Watch the customer. They sneeze, and their head moves when they do.
+4. Watch the customer. Nobody sits still. Gary sneezes, Mabel nods off, Big Dean
+   takes a phone call, Kofi hears a song he likes, Priya gets the giggles and Lars
+   cannot ignore a fly. If the clippers are on when the head moves, that counts.
 5. Tap **Show them** when you are done, or wait for the clock.
 
 You get a score out of 100%, a star rating and a review from the customer. A
@@ -32,7 +34,7 @@ Come back every day to build a streak.
 
 ## What happens each day
 
-A new post appears at 00:00 UTC. The customer, their hair and their sneezes are
+A new post appears at 00:00 UTC. The customer, their hair and the moments they move are
 the same for everyone in the subreddit, so scores are fair to compare.
 
 The haircut they ask for is the one voted worst the day before. If nobody voted,
