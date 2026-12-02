@@ -291,6 +291,11 @@ export function dayNumber(now: number): number {
   return Math.floor((now - FirstDay) / DayMs) + 1
 }
 
+/** Midnight UTC at the start of a day. */
+export function dayStart(day: number): number {
+  return FirstDay + (day - 1) * DayMs
+}
+
 /** Players can set the next day's request, see `Request` in api.ts. */
 export function dailyCustomer(day: number, request?: Request): Customer {
   const rng = makeRng(Math.imul(day, 0x9e3779b1) ^ 0x7a1c)
