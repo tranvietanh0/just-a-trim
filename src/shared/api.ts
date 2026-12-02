@@ -1,3 +1,4 @@
+import type {Badge} from './badges.ts'
 import type {Haircut} from './hair.ts'
 
 /** Generic error detail for all responses. */
@@ -35,6 +36,7 @@ export type WallEntry = {
   score: number
   votes: number
   mine: boolean
+  badges: Badge[]
 }
 export type WallRsp = {
   entries: WallEntry[]

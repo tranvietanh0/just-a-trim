@@ -9,6 +9,7 @@ import type {
   VoteRsp,
   WallRsp,
 } from '../shared/api.ts'
+import {awardBadges} from '../shared/badges.ts'
 import {type Customer, dailyCustomer, dayNumber} from '../shared/customer.ts'
 import {
   Bins,
@@ -18,6 +19,7 @@ import {
   scoreHaircut,
 } from '../shared/hair.ts'
 import {brag} from '../shared/review.ts'
+import {themeTag} from '../shared/weekend.ts'
 import {
   dbAddCut,
   dbClaimPost,
@@ -29,6 +31,7 @@ import {
   dbGetRank,
   dbGetRequest,
   dbGetStreak,
+  dbGetStreaksOn,
   dbGetVote,
   dbGetWall,
   dbHasShared,
@@ -127,7 +130,16 @@ export async function getWall(): Promise<WallRsp> {
     dbCountPlayers(day),
     userId ? dbGetVote(day, userId) : undefined,
   ])
-  return {entries, players, votedFor: votedFor ?? null}
+  const streaks = await dbGetStreaksOn(
+    day,
+    entries.map(e => e.id),
+  )
+  const badges = awardBadges(entries, streaks)
+  return {
+    entries: entries.map(e => ({...e, badges: badges.get(e.id) ?? []})),
+    players,
+    votedFor: votedFor ?? null,
+  }
 }
 
 export async function castVote(req: VoteReq): Promise<VoteRsp> {
@@ -189,7 +201,7 @@ export async function repostShop(): Promise<{url: string}> {
 async function postShop(day: number): Promise<{url: string}> {
   const customer = await customerOf(day)
   return reddit.submitCustomPost({
-    title: `Day ${day}: ${customer.name} wants ${customer.style}`,
+    title: `Day ${day}: ${customer.name} wants ${customer.style}${themeTag(day)}`,
     postData: {day},
     styles: {backgroundColor: '#5B74D6FF', backgroundColorDark: '#5B74D6FF'},
     textFallback: {

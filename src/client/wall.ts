@@ -37,6 +37,7 @@ function render(customer: Customer, shop: ShopRsp, wall: WallRsp): void {
       const score = document.createElement('b')
       score.textContent = `${entry.score}%`
       li.append(canvas, name, score)
+      if (entry.badges.length) li.append(badges(entry))
       if (!entry.mine && canVote)
         li.append(voteButton(customer, shop, wall, entry))
       else if (entry.votes) li.append(tally(entry.votes))
@@ -50,6 +51,20 @@ function render(customer: Customer, shop: ShopRsp, wall: WallRsp): void {
     if (entry && canvas)
       portrait(canvas, customer, entry.cut, {mood: reaction(entry.score)})
   }
+}
+
+function badges(entry: WallEntry): HTMLElement {
+  const list = document.createElement('ul')
+  list.className = 'badges'
+  list.replaceChildren(
+    ...entry.badges.map(({kind, label}) => {
+      const li = document.createElement('li')
+      li.className = `badge ${kind}`
+      li.textContent = label
+      return li
+    }),
+  )
+  return list
 }
 
 function note(shop: ShopRsp, wall: WallRsp): string {

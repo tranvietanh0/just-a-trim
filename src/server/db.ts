@@ -12,6 +12,9 @@ const WallMostVoted = 9
 const WallWorst = 9
 const WallBest = 6
 
+/** A wall entry before the badges are awarded. */
+type Bare = Omit<WallEntry, 'badges'>
+
 type StoredCut = {name: string; cut: Haircut; score: number}
 
 const keys = (day: number) => ({
@@ -66,7 +69,7 @@ export async function dbGetRank(day: number, userId: string): Promise<number> {
 export async function dbGetWall(
   day: number,
   userId: string | undefined,
-): Promise<WallEntry[]> {
+): Promise<Bare[]> {
   const k = keys(day)
   const [voted, worst, best] = await Promise.all([
     redis.zRange(k.votes, 0, WallMostVoted - 1, {by: 'rank', reverse: true}),
@@ -209,4 +212,22 @@ export async function dbExtendStreak(
   await redis.set(key, JSON.stringify({day: today, length}))
   await redis.expire(key, KeepSeconds)
   return length
+}
+
+/**
+ * Each player's streak as it stood on `day`. Only the latest run is stored,
+ * so a run that has since ended is forgotten.
+ */
+export async function dbGetStreaksOn(
+  day: number,
+  userIds: readonly string[],
+): Promise<Map<string, number>> {
+  const runs = await Promise.all(userIds.map(readStreak))
+  return new Map(
+    userIds.map((id, i) => {
+      const {day: last, length} = runs[i] ?? {day: 0, length: 0}
+      const onThatDay = last >= day && day > last - length
+      return [id, onThatDay ? length - (last - day) : 0]
+    }),
+  )
 }

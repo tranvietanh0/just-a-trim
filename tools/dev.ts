@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {extname, join, normalize} from 'node:path'
 import {type Context, reddit, runWithContext} from '@devvit/web/server'
-import {dbAddCut, dbVote} from '../src/server/db.ts'
+import {dbAddCut, dbExtendStreak, dbVote} from '../src/server/db.ts'
 import {onReq} from '../src/server/server.ts'
 import {fakeRedis} from '../src/server/test/fake.ts'
 import {dailyCustomer, dayNumber} from '../src/shared/customer.ts'
@@ -46,6 +46,13 @@ for (let i = 1; i <= 14; i++) {
     score: scoreHaircut(safe, asked, before),
   })
 }
+// A few regulars, so the wall has streak badges to show.
+for (const [id, days] of [
+  ['t2_robot3', 3],
+  ['t2_robot7', 9],
+] as const)
+  for (let back = days - 1; back >= 0; back--)
+    await dbExtendStreak(day - back, id)
 await dbVote(day, 't2_robot1', 't2_robot13')
 await dbVote(day, 't2_robot2', 't2_robot13')
 await dbVote(day, 't2_robot3', 't2_robot11')

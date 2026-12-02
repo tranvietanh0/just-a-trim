@@ -208,6 +208,75 @@ test('sharing comments once', async () => {
   assert.match(comments[0] ?? '', /★★★★★/)
 })
 
+test('the wall crowns the best barber and the most wanted cut', async () => {
+  await call(Endpoint.Cut, 'ann', {cut: bald()})
+  await call(Endpoint.Cut, 'bob', {cut: perfect(1)})
+  await call(Endpoint.Cut, 'cat', {cut: perfect(1).map(r => r / 2)})
+  const badgesOf = async (user: string) => {
+    const {json} = await call<WallRsp>(Endpoint.Wall, user)
+    return Object.fromEntries(
+      json.entries.map(e => [e.name, e.badges.map(b => b.label)]),
+    )
+  }
+  // With no votes there is a barber of the day, and nobody is wanted.
+  assert.deepEqual(await badgesOf('cat'), {
+    cat: [],
+    ann: [],
+    bob: ['Barber of the day'],
+  })
+  await call(Endpoint.Vote, 'bob', {id: 't2_ann'})
+  await call(Endpoint.Vote, 'cat', {id: 't2_ann'})
+  assert.deepEqual(await badgesOf('cat'), {
+    cat: [],
+    ann: ['Most wanted'],
+    bob: ['Barber of the day'],
+  })
+})
+
+test('one cut can win both badges', async () => {
+  await call(Endpoint.Cut, 'ann', {cut: perfect(1)})
+  await call(Endpoint.Cut, 'bob', {cut: bald()})
+  await call(Endpoint.Vote, 'bob', {id: 't2_ann'})
+  const {json} = await call<WallRsp>(Endpoint.Wall, 'bob')
+  const ann = json.entries.find(e => e.name === 'ann')
+  assert.deepEqual(
+    ann?.badges.map(b => b.kind),
+    ['best', 'wanted'],
+  )
+})
+
+test('a streak badge appears from three days in a row', async () => {
+  const streakOf = async (wallDay: number) => {
+    const {json} = await call<WallRsp>(Endpoint.Wall, 'ann', undefined, wallDay)
+    return json.entries.flatMap(e => e.badges).find(b => b.kind === 'streak')
+      ?.label
+  }
+  for (const day of [1, 2, 3, 4]) {
+    setDay(day)
+    await call(Endpoint.Cut, 'ann', {cut: perfect(day)})
+  }
+  // Old walls show the streak as it was on their day.
+  assert.equal(await streakOf(2), undefined)
+  assert.equal(await streakOf(3), '3-day streak')
+  assert.equal(await streakOf(4), '4-day streak')
+  // A missed day ends it, and the next cut starts again.
+  setDay(6)
+  await call(Endpoint.Cut, 'ann', {cut: perfect(6)})
+  assert.equal(await streakOf(6), undefined)
+})
+
+test('weekend posts carry the theme in the title', async () => {
+  // Day 1 is a Wednesday, so day 4 is Saturday and day 5 is Sunday.
+  for (const day of [1, 4, 5]) {
+    setDay(day)
+    await call(Endpoint.OnDaily)
+  }
+  const titles = posts.map(p => p.title)
+  assert.doesNotMatch(titles[0] ?? '', /Saturday|Sunday/)
+  assert.match(titles[1] ?? '', /^Day 4: .* \(Speed Saturday\)$/)
+  assert.match(titles[2] ?? '', /^Day 5: .* \(Fine-only Sunday\)$/)
+})
+
 test('404', async () => {
   assert.equal((await fetch(url)).status, 404)
   assert.equal((await fetch(`${url}/${Endpoint.Cut}`)).status, 404)
