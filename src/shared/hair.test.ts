@@ -9,6 +9,7 @@ import {
   scoreHaircut,
   snip,
   stars,
+  strandPoint,
 } from './hair.ts'
 
 const flat = (reach: number) => Array.from({length: Bins}, () => reach)
@@ -64,4 +65,21 @@ test('same day, same customer; back to back days differ', () => {
     assert.notEqual(today.style, tomorrow.style, `style, day ${day}`)
     assert.notEqual(today.name, tomorrow.name, `name, day ${day}`)
   }
+})
+
+test('the razor takes a touched strand right down to the skin', () => {
+  const texture = {curl: 0, droop: 0}
+  const grow = () => growHair(7, Array<number>(Bins).fill(0.7), 0)
+  const clipped = grow()
+  const shaved = grow()
+  const target = clipped[0]
+  const other = shaved[0]
+  if (!target || !other) throw Error('no hair')
+  const at = strandPoint(target, texture, 0.5, 0)
+  const [snipped] = snip([target], texture, at, at, 0.03)
+  const [razored] = snip([other], texture, at, at, 0.03, true)
+  assert.ok(target.length > 0 && target.length < 0.7, 'clippers cut midway')
+  assert.ok((snipped?.from ?? 0) > 0)
+  assert.equal(other.length, 0)
+  assert.equal(razored?.from, 0)
 })

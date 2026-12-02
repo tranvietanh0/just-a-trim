@@ -102,7 +102,8 @@ export type Snip = {strand: Strand; from: number; to: number}
 
 /**
  * Sweep a round blade from `a` to `b`. A strand is severed at the first place,
- * counting from its root, that the blade touches.
+ * counting from its root, that the blade touches. With `toSkin` the whole
+ * strand goes, as if shaved at the root.
  */
 export function snip(
   strands: readonly Strand[],
@@ -110,14 +111,16 @@ export function snip(
   a: Point,
   b: Point,
   radius: number,
+  toSkin = false,
 ): Snip[] {
   const out: Snip[] = []
   for (const strand of strands) {
     for (let s = 0; s < strand.length; s += CutStep) {
       const p = strandPoint(strand, texture, s, 0)
       if (distanceToSegment(p, a, b) > radius) continue
-      out.push({strand, from: s, to: strand.length})
-      strand.length = s
+      const from = toSkin ? 0 : s
+      out.push({strand, from, to: strand.length})
+      strand.length = from
       break
     }
   }

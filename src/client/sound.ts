@@ -17,7 +17,7 @@ function ready(): AudioContext | undefined {
 }
 
 /** The clippers hum, and bog down when they bite into hair. */
-export function setMotor(on: boolean, biting: boolean): void {
+export function setMotor(on: boolean, biting: boolean, razor = false): void {
   if (!on) {
     if (motor && audio)
       motor.gain.gain.setTargetAtTime(0, audio.currentTime, 0.03)
@@ -35,8 +35,15 @@ export function setMotor(on: boolean, biting: boolean): void {
     osc.start()
     motor = {osc, gain}
   }
-  motor.gain.gain.setTargetAtTime(biting ? 0.11 : 0.045, ctx.currentTime, 0.02)
-  motor.osc.frequency.setTargetAtTime(biting ? 88 : 120, ctx.currentTime, 0.03)
+  // The razor is a thin, high whine that scrapes instead of bogging down.
+  motor.osc.type = razor ? 'square' : 'sawtooth'
+  const hum = razor ? (biting ? 330 : 270) : biting ? 88 : 120
+  motor.gain.gain.setTargetAtTime(
+    razor ? (biting ? 0.05 : 0.02) : biting ? 0.11 : 0.045,
+    ctx.currentTime,
+    0.02,
+  )
+  motor.osc.frequency.setTargetAtTime(hum, ctx.currentTime, 0.03)
 }
 
 export function playInhale(): void {

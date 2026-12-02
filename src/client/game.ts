@@ -18,6 +18,13 @@ import {
 } from '../shared/hair.ts'
 import {review} from '../shared/review.ts'
 import {
+  type BladeName,
+  cutSecondsFor,
+  isBladeAllowed,
+  themeFor,
+} from '../shared/weekend.ts'
+import {BladeNames, Blades} from './blades.ts'
+import {
   drawScene,
   FloorY,
   type Fluff,
@@ -36,9 +43,6 @@ import {playReview, setMotor, setMuted} from './sound.ts'
 import {showWall} from './wall.ts'
 
 const OuchSeconds = 0.7
-/** Strands lost in one frame before the customer notices. */
-const OuchStrands = 45
-const Blades = {wide: 0.14, fine: 0.06}
 /** Fingers cover the blade, so on touch it floats above the fingertip. */
 const TouchLift = 0.34
 const MaxFluff = 420
@@ -75,7 +79,8 @@ let fluff: Fluff[] = []
 let pointer: Point | undefined
 let pressing = false
 let lastLocal: Point | undefined
-let blade: keyof typeof Blades = 'wide'
+let blade: BladeName = 'wide'
+let cutSeconds = cutSecondsFor(day)
 let lastFrame = 0
 
 type Screen = 'door' | 'shop' | 'review' | 'wall'
@@ -111,7 +116,11 @@ async function openShop(): Promise<void> {
 }
 
 function seat(): void {
-  customer = dailyCustomer(day, shop?.request ?? undefined)
+  cutSeconds = cutSecondsFor(day)
+  const daily = dailyCustomer(day, shop?.request ?? undefined)
+  // The routines are timed for the usual cut, so a short day squeezes them.
+  const squeeze = cutSeconds / CutSeconds
+  customer = {...daily, acts: daily.acts.map(at => at * squeeze)}
   strands = growHair(customer.seed, customer.before, BeforeFuzz)
   phase = 'waiting'
   clock = 0
@@ -127,6 +136,7 @@ function seat(): void {
   pressing = false
   lastLocal = undefined
   show('shop')
+  showTheme()
   $('day').textContent = `Day ${day}`
   $('name').textContent = customer.name
   $('ask').textContent = customer.ask
@@ -153,7 +163,7 @@ function frame(now: number): void {
     act()
     cut()
     showTime()
-    if (clock >= CutSeconds) finish()
+    if (clock >= cutSeconds) finish()
   }
   settleFluff(dt)
   if (!$('shop').hidden && customer) {
@@ -169,7 +179,7 @@ function frame(now: number): void {
       prop,
       tool:
         pointer && phase !== 'done'
-          ? {at: pointer, radius: Blades[blade], on: pressing, time}
+          ? {at: pointer, radius: Blades[blade].radius, on: pressing, time}
           : undefined,
     })
   }
@@ -221,17 +231,19 @@ function cut(): void {
     setMotor(false, false)
     return
   }
+  const tool = Blades[blade]
   const at = toHead(pointer, pose)
   const cuts = snip(
     strands,
     customer.texture,
     lastLocal ?? at,
     at,
-    Blades[blade],
+    tool.radius,
+    tool.toSkin,
   )
   lastLocal = at
-  setMotor(true, cuts.length > 0)
-  if (cuts.length > OuchStrands) ouchUntil = clock + OuchSeconds
+  setMotor(true, cuts.length > 0, blade === 'razor')
+  if (cuts.length > tool.ouch) ouchUntil = clock + OuchSeconds
   for (const {strand, from, to} of cuts) {
     const size = to - from
     // Long offcuts break up, short ones are dust.
@@ -268,9 +280,9 @@ function settleFluff(dt: number): void {
 }
 
 function showTime(): void {
-  const left = Math.max(0, CutSeconds - clock)
+  const left = Math.max(0, cutSeconds - clock)
   $('time').textContent = `${Math.ceil(left)}`
-  $('timer').style.setProperty('--left', `${(left / CutSeconds) * 100}%`)
+  $('timer').style.setProperty('--left', `${(left / cutSeconds) * 100}%`)
   $('timer').classList.toggle('late', left <= 10)
 }
 
@@ -391,12 +403,24 @@ chair.addEventListener('pointerleave', () => {
   if (!pressing) pointer = undefined
 })
 
-for (const size of ['wide', 'fine'] as const)
-  $(size).addEventListener('click', () => {
-    blade = size
-    $('wide').setAttribute('aria-pressed', `${size === 'wide'}`)
-    $('fine').setAttribute('aria-pressed', `${size === 'fine'}`)
-  })
+function pickBlade(next: BladeName): void {
+  blade = next
+  for (const name of BladeNames)
+    $(name).setAttribute('aria-pressed', `${name === next}`)
+}
+
+for (const name of BladeNames)
+  $(name).addEventListener('click', () => pickBlade(name))
+
+/** Announce the weekend rule, and lock away any blade it bans. */
+function showTheme(): void {
+  const theme = themeFor(day)
+  $('theme').hidden = !theme
+  $('theme').textContent = theme ? `${theme.name}: ${theme.rule}` : ''
+  for (const name of BladeNames)
+    $<HTMLButtonElement>(name).disabled = !isBladeAllowed(day, name)
+  pickBlade(isBladeAllowed(day, blade) ? blade : 'fine')
+}
 
 $('finish').addEventListener('click', finish)
 $('again').addEventListener('click', seat)

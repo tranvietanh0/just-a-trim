@@ -1,5 +1,6 @@
 import {requestExpandedMode} from '@devvit/web/client'
 import {dailyCustomer} from '../shared/customer.ts'
+import {themeFor} from '../shared/weekend.ts'
 import {fetchShop} from './fetch.ts'
 import {$, portrait} from './page.ts'
 
@@ -14,6 +15,9 @@ async function init(): Promise<void> {
   const {day, request, mine, players, open} = rsp.data
   const customer = dailyCustomer(day, request ?? undefined)
   $('day').textContent = `Day ${day}`
+  const theme = themeFor(day)
+  $('theme').hidden = !theme
+  $('theme').textContent = theme ? `${theme.name}: ${theme.rule}` : ''
   $('name').textContent = customer.name
   $('ask').textContent = customer.ask
   $('style').textContent = customer.style
