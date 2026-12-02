@@ -92,6 +92,8 @@ export function drawScene(ctx: Ctx, size: number, scene: Scene): void {
   drawStubble(ctx, scene.strands, customer.face)
   drawFace(ctx, customer.face, scene.mood, scene.look)
   drawHair(ctx, front, customer, scene.sway)
+  // Floppy ears hang over the hair, or the mop would hide them.
+  if (customer.face.extra === 'dog') drawDogEars(ctx, customer.face, scene.mood)
   if (scene.answer) drawAnswer(ctx, scene.answer)
   ctx.restore()
 
@@ -217,7 +219,8 @@ function drawCape(ctx: Ctx, face: Face): void {
 }
 
 function drawHead(ctx: Ctx, face: Face): void {
-  for (const x of [-1, 1]) {
+  // A dog's ears are drawn on top of the hair instead.
+  for (const x of face.extra === 'dog' ? [] : [-1, 1]) {
     ctx.beginPath()
     ctx.ellipse(x * 0.5, 0.08, 0.1, 0.14, 0, 0, Tau)
     paint(ctx, face.skin)
@@ -238,17 +241,13 @@ function drawHead(ctx: Ctx, face: Face): void {
 }
 
 function drawFace(ctx: Ctx, face: Face, mood: Mood, look: Point): void {
-  for (const x of [-1, 1]) {
-    ctx.beginPath()
-    ctx.ellipse(x * 0.29, 0.24, 0.085, 0.05, 0, 0, Tau)
-    ctx.fillStyle = face.blush
-    ctx.fill()
-  }
-  if (face.extra === 'dog')
-    for (const dir of [-1, 1]) {
+  const dog = face.extra === 'dog'
+  if (!dog)
+    for (const x of [-1, 1]) {
       ctx.beginPath()
-      ctx.ellipse(dir * 0.56, 0.12, 0.13, 0.25, dir * 0.2, 0, Tau)
-      paint(ctx, face.hair[0])
+      ctx.ellipse(x * 0.29, 0.24, 0.085, 0.05, 0, 0, Tau)
+      ctx.fillStyle = face.blush
+      ctx.fill()
     }
   if (face.extra === 'freckles')
     for (const [x, y] of [
@@ -259,8 +258,12 @@ function drawFace(ctx: Ctx, face: Face, mood: Mood, look: Point): void {
       for (const dir of [-1, 1]) dot(ctx, x * dir, y, 0.014, '#b5614a')
 
   drawEyes(ctx, face, mood, look)
-  drawNose(ctx, face, mood)
-  drawMouth(ctx, mood)
+  if (dog) {
+    drawMuzzle(ctx, mood)
+  } else {
+    drawNose(ctx, face, mood)
+    drawMouth(ctx, mood)
+  }
   if (face.extra === 'moustache') {
     ctx.beginPath()
     ctx.moveTo(0, 0.285)
@@ -269,6 +272,77 @@ function drawFace(ctx: Ctx, face: Face, mood: Mood, look: Point): void {
     ctx.bezierCurveTo(-0.06, 0.37, -0.16, 0.36, -0.27, 0.37)
     ctx.bezierCurveTo(-0.24, 0.28, -0.1, 0.24, 0, 0.285)
     paint(ctx, face.hair[0])
+  }
+}
+
+/** A big pale muzzle, a black nose and a mouth that pants or grins. */
+function drawMuzzle(ctx: Ctx, mood: Mood): void {
+  const panting = mood === 'windup' || mood === 'talk'
+  const open = panting || mood === 'thrilled' || mood === 'horror'
+  ctx.beginPath()
+  ctx.ellipse(0, 0.31, 0.25, 0.2, 0, 0, Tau)
+  paint(ctx, '#f6e3c4')
+  if (open) {
+    // The open mouth hangs below the nose, with the tongue out when panting.
+    ctx.beginPath()
+    ctx.moveTo(-0.15, 0.37)
+    ctx.quadraticCurveTo(0, 0.4, 0.15, 0.37)
+    ctx.quadraticCurveTo(0.12, 0.54, 0, 0.54)
+    ctx.quadraticCurveTo(-0.12, 0.54, -0.15, 0.37)
+    paint(ctx, '#a82a3a')
+    if (panting) {
+      ctx.beginPath()
+      ctx.moveTo(-0.075, 0.43)
+      ctx.lineTo(0.075, 0.43)
+      ctx.lineTo(0.075, 0.6)
+      ctx.quadraticCurveTo(0.075, 0.69, 0, 0.69)
+      ctx.quadraticCurveTo(-0.075, 0.69, -0.075, 0.6)
+      ctx.closePath()
+      paint(ctx, '#ff7f9a')
+      ctx.beginPath()
+      ctx.moveTo(0, 0.45)
+      ctx.lineTo(0, 0.58)
+      line(ctx, '#d94a6c', 0.02)
+    }
+  } else {
+    ctx.beginPath()
+    ctx.moveTo(0, 0.25)
+    ctx.lineTo(0, 0.34)
+    ctx.moveTo(-0.13, 0.34)
+    ctx.quadraticCurveTo(-0.06, 0.4, 0, 0.34)
+    ctx.quadraticCurveTo(0.06, 0.4, 0.13, 0.34)
+    line(ctx, Ink, 0.032)
+  }
+  ctx.beginPath()
+  ctx.ellipse(0, 0.2, 0.1, 0.07, 0, 0, Tau)
+  paint(ctx, '#1b1726')
+  ctx.beginPath()
+  ctx.ellipse(-0.035, 0.18, 0.03, 0.015, -0.3, 0, Tau)
+  ctx.fillStyle = 'rgb(255 255 255 / 70%)'
+  ctx.fill()
+}
+
+/** Long floppy ears at the sides of the head; they flare when it shakes. */
+function drawDogEars(ctx: Ctx, face: Face, mood: Mood): void {
+  const flare = mood === 'ouch' ? 0.35 : 0
+  for (const dir of [-1, 1]) {
+    ctx.save()
+    ctx.translate(dir * 0.42, -0.2)
+    ctx.rotate(dir * (-0.12 - flare))
+    ctx.beginPath()
+    ctx.moveTo(-dir * 0.04, 0)
+    ctx.bezierCurveTo(dir * 0.16, -0.08, dir * 0.4, 0.1, dir * 0.38, 0.42)
+    ctx.bezierCurveTo(dir * 0.36, 0.78, dir * 0.2, 0.9, dir * 0.08, 0.84)
+    ctx.bezierCurveTo(-dir * 0.04, 0.78, -dir * 0.1, 0.4, -dir * 0.04, 0)
+    paint(ctx, face.hair[2])
+    ctx.beginPath()
+    ctx.moveTo(dir * 0.06, 0.12)
+    ctx.bezierCurveTo(dir * 0.2, 0.1, dir * 0.28, 0.3, dir * 0.26, 0.5)
+    ctx.bezierCurveTo(dir * 0.24, 0.66, dir * 0.16, 0.72, dir * 0.1, 0.68)
+    ctx.bezierCurveTo(dir * 0.02, 0.5, dir * 0.02, 0.26, dir * 0.06, 0.12)
+    ctx.fillStyle = face.hair[0]
+    ctx.fill()
+    ctx.restore()
   }
 }
 
