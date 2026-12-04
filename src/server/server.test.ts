@@ -21,7 +21,14 @@ const DayOne = Date.UTC(2026, 11, 2, 12)
 
 const store = fakeRedis()
 const posts: {title: string; day: number}[] = []
-const comments: string[] = []
+type FakeComment = {
+  id: string
+  parent: string
+  text: string
+  asUser: boolean
+  sticky: boolean
+}
+const comments: FakeComment[] = []
 let server: Server
 let url: string
 let failPosts = false
@@ -34,10 +41,26 @@ before(async () => {
     }) => {
       if (failPosts) throw Error('reddit is down')
       posts.push({title: opts.title, day: opts.postData.day})
-      return {url: 'https://example.com/post'}
+      return {id: 't3_1', url: 'https://example.com/post'}
     },
-    submitComment: async (opts: {text: string}) => {
-      comments.push(opts.text)
+    submitComment: async (opts: {id: string; text: string; runAs?: string}) => {
+      const comment: FakeComment = {
+        id: `t1_${comments.length + 1}`,
+        parent: opts.id,
+        text: opts.text,
+        asUser: opts.runAs === 'USER',
+        sticky: false,
+      }
+      comments.push(comment)
+      return {
+        id: comment.id,
+        distinguish: async (sticky?: boolean) => {
+          comment.sticky = !!sticky
+        },
+        delete: async () => {
+          comments.splice(comments.indexOf(comment), 1)
+        },
+      }
     },
   })
   server = createServer((req, rsp) => {
@@ -204,8 +227,26 @@ test('sharing comments once', async () => {
   await call(Endpoint.Cut, 'ann', {cut: perfect(1)})
   await call(Endpoint.Share, 'ann')
   await call(Endpoint.Share, 'ann')
-  assert.equal(comments.length, 1)
-  assert.match(comments[0] ?? '', /★★★★★/)
+  const replies = comments.filter(c => c.asUser)
+  assert.equal(replies.length, 1)
+  assert.match(replies[0]?.text ?? '', /★★★★★/)
+})
+
+test('shared results reply under one stickied app comment', async () => {
+  await call(Endpoint.Cut, 'ann', {cut: perfect(1)})
+  await call(Endpoint.Cut, 'bob', {cut: bald()})
+  await call(Endpoint.Share, 'ann')
+  await call(Endpoint.Share, 'bob')
+  const [thread, ...replies] = comments
+  assert.deepEqual(
+    {parent: thread?.parent, asUser: thread?.asUser, sticky: thread?.sticky},
+    {parent: 't3_1', asUser: false, sticky: true},
+  )
+  assert.equal(replies.length, 2)
+  for (const reply of replies) {
+    assert.equal(reply.parent, thread?.id)
+    assert.equal(reply.asUser, true)
+  }
 })
 
 test('the wall crowns the best barber and the most wanted cut', async () => {

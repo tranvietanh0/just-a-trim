@@ -231,3 +231,25 @@ export async function dbGetStreaksOn(
     }),
   )
 }
+
+/**
+ * The app's stickied comment under each post that shared results reply to.
+ * Keyed by post, not day: a moderator can make a second post for the same day.
+ * Names no player, so it is kept for as long as the post can be commented on.
+ */
+const Threads = 'threads'
+
+export async function dbGetThread(
+  postId: string,
+): Promise<`t1_${string}` | undefined> {
+  const id = await redis.hGet(Threads, postId)
+  return id ? (id as `t1_${string}`) : undefined
+}
+
+/** False when another request already stored this post's thread. */
+export async function dbClaimThread(
+  postId: string,
+  commentId: string,
+): Promise<boolean> {
+  return !!(await redis.hSetNX(Threads, postId, commentId))
+}

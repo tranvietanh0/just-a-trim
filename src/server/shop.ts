@@ -24,6 +24,7 @@ import {
   dbAddCut,
   dbClaimPost,
   dbClaimShare,
+  dbClaimThread,
   dbCountPlayers,
   dbExtendStreak,
   dbGetCut,
@@ -32,6 +33,7 @@ import {
   dbGetRequest,
   dbGetStreak,
   dbGetStreaksOn,
+  dbGetThread,
   dbGetVote,
   dbGetWall,
   dbHasShared,
@@ -168,7 +170,7 @@ export async function shareCut(): Promise<ShareRsp> {
   if (!(await dbClaimShare(day, id))) return {shared: true}
   try {
     await reddit.submitComment({
-      id: postId,
+      id: await shareThread(postId),
       text: brag(await customerOf(day), mine.score),
       runAs: 'USER',
     })
@@ -200,7 +202,7 @@ export async function repostShop(): Promise<{url: string}> {
 
 async function postShop(day: number): Promise<{url: string}> {
   const customer = await customerOf(day)
-  return reddit.submitCustomPost({
+  const post = await reddit.submitCustomPost({
     title: `Day ${day}: ${customer.name} wants ${customer.style}${themeTag(day)}`,
     postData: {day},
     styles: {backgroundColor: '#5B74D6FF', backgroundColorDark: '#5B74D6FF'},
@@ -208,6 +210,33 @@ async function postShop(day: number): Promise<{url: string}> {
       text: `${customer.name} has sat down and asked for ${customer.style}. Open this post in the Reddit app or on reddit.com to pick up the clippers.`,
     },
   })
+  try {
+    await shareThread(post.id)
+  } catch (err) {
+    // The post is up either way; the first Share makes the thread instead.
+    console.error(`share thread for ${post.id} failed; ${err}`)
+  }
+  return {url: post.url}
+}
+
+const ThreadText =
+  'Results from the chair. Tap "Post to comments" after your cut to add yours here.'
+
+/**
+ * The one stickied app comment per post that every shared result replies to,
+ * so results never pile up as top-level comments. Made once per post.
+ */
+async function shareThread(postId: `t3_${string}`): Promise<`t1_${string}`> {
+  const known = await dbGetThread(postId)
+  if (known) return known
+  const comment = await reddit.submitComment({id: postId, text: ThreadText})
+  await comment.distinguish(true)
+  if (await dbClaimThread(postId, comment.id)) return comment.id
+  // Another request made the thread first: keep theirs, drop ours.
+  await comment.delete()
+  const winner = await dbGetThread(postId)
+  if (!winner) throw Error(`share thread for ${postId} vanished`)
+  return winner
 }
 
 /** Yesterday's most voted disaster that is still a challenge to copy. */
