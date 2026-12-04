@@ -3,7 +3,7 @@
 import {readFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {extname, join, normalize} from 'node:path'
-import {type Context, reddit, runWithContext} from '@devvit/web/server'
+import {type Context, media, reddit, runWithContext} from '@devvit/web/server'
 import {dbAddCut, dbExtendStreak, dbVote} from '../src/server/db.ts'
 import {onReq} from '../src/server/server.ts'
 import {fakeRedis} from '../src/server/test/fake.ts'
@@ -11,7 +11,7 @@ import {dailyCustomer, dayNumber} from '../src/shared/customer.ts'
 import {scoreHaircut} from '../src/shared/hair.ts'
 import {makeRng} from '../src/shared/rng.ts'
 
-const Port = 4173
+const Port = Number(process.env.PORT) || 4173
 const Types: {[ext: string]: string} = {
   '.css': 'text/css',
   '.html': 'text/html',
@@ -22,8 +22,21 @@ const Types: {[ext: string]: string} = {
 }
 
 fakeRedis()
+// The card is shown in the log by size only; nothing is uploaded locally.
+Object.assign(media, {
+  upload: async (opts: {url: string}) => {
+    console.log(`card upload, ${opts.url.length} chars`)
+    return {mediaId: 'dev', mediaUrl: 'https://example.com/card.png'}
+  },
+})
 Object.assign(reddit, {
-  submitComment: async (opts: {text: string}) => console.log(opts.text),
+  submitComment: async (opts: {
+    text?: string
+    richtext?: {build(): string}
+  }) => {
+    console.log(opts.text ?? opts.richtext?.build())
+    return {id: 't1_dev', distinguish: async () => {}, delete: async () => {}}
+  },
   submitCustomPost: async () => ({url: `http://localhost:${Port}/splash.html`}),
 })
 
