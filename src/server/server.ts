@@ -11,6 +11,7 @@ import {
   Endpoint,
   EndpointMethod,
   type ErrorRsp,
+  type ShareReq,
   type ShareRsp,
   type ShopRsp,
   type VoteReq,
@@ -82,7 +83,7 @@ async function route(
       rsp = await castVote(await readJson<VoteReq>(reqMsg))
       break
     case Endpoint.Share:
-      rsp = await shareCut()
+      rsp = await shareCut(await readJson<ShareReq>(reqMsg))
       break
     case Endpoint.OnMenuNewPost: {
       const {url} = await repostShop()

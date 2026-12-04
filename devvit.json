@@ -38,6 +38,7 @@
     }
   },
   "permissions": {
+    "media": true,
     "reddit": {
       "asUser": ["SUBMIT_COMMENT"]
     }

@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import {createServer, type Server} from 'node:http'
 import type {AddressInfo} from 'node:net'
 import {after, before, beforeEach, mock, test} from 'node:test'
-import {type Context, reddit, runWithContext} from '@devvit/web/server'
+import {type Context, media, reddit, runWithContext} from '@devvit/web/server'
 import {
+  Card,
   type CutRsp,
   Endpoint,
   type ErrorRsp,
@@ -25,6 +26,7 @@ type FakeComment = {
   id: string
   parent: string
   text: string
+  images: string[]
   asUser: boolean
   sticky: boolean
 }
@@ -32,6 +34,8 @@ const comments: FakeComment[] = []
 let server: Server
 let url: string
 let failPosts = false
+let failUploads = false
+const uploads: string[] = []
 
 before(async () => {
   Object.assign(reddit, {
@@ -43,11 +47,20 @@ before(async () => {
       posts.push({title: opts.title, day: opts.postData.day})
       return {id: 't3_1', url: 'https://example.com/post'}
     },
-    submitComment: async (opts: {id: string; text: string; runAs?: string}) => {
+    submitComment: async (opts: {
+      id: string
+      text?: string
+      richtext?: {build: () => string}
+      runAs?: string
+    }) => {
+      const doc = opts.richtext?.build() ?? ''
       const comment: FakeComment = {
         id: `t1_${comments.length + 1}`,
         parent: opts.id,
-        text: opts.text,
+        text: opts.text ?? doc,
+        images: [...doc.matchAll(/"(https:\/\/media\/[^"]+)"/g)].map(
+          m => m[1] ?? '',
+        ),
         asUser: opts.runAs === 'USER',
         sticky: false,
       }
@@ -61,6 +74,13 @@ before(async () => {
           comments.splice(comments.indexOf(comment), 1)
         },
       }
+    },
+  })
+  Object.assign(media, {
+    upload: async (opts: {url: string}) => {
+      if (failUploads) throw Error('uploads are down')
+      uploads.push(opts.url)
+      return {mediaId: 'm1', mediaUrl: `https://media/${uploads.length}`}
     },
   })
   server = createServer((req, rsp) => {
@@ -90,6 +110,8 @@ beforeEach(() => {
   store.clear()
   posts.length = comments.length = 0
   failPosts = false
+  failUploads = false
+  uploads.length = 0
   setDay(1)
 })
 
@@ -223,10 +245,10 @@ test('streaks break after a missed day', async () => {
 })
 
 test('sharing comments once', async () => {
-  assert.equal((await call(Endpoint.Share, 'ann')).status, 403)
+  assert.equal((await call(Endpoint.Share, 'ann', {})).status, 403)
   await call(Endpoint.Cut, 'ann', {cut: perfect(1)})
-  await call(Endpoint.Share, 'ann')
-  await call(Endpoint.Share, 'ann')
+  await call(Endpoint.Share, 'ann', {})
+  await call(Endpoint.Share, 'ann', {})
   const replies = comments.filter(c => c.asUser)
   assert.equal(replies.length, 1)
   assert.match(replies[0]?.text ?? '', /★★★★★/)
@@ -235,8 +257,8 @@ test('sharing comments once', async () => {
 test('shared results reply under one stickied app comment', async () => {
   await call(Endpoint.Cut, 'ann', {cut: perfect(1)})
   await call(Endpoint.Cut, 'bob', {cut: bald()})
-  await call(Endpoint.Share, 'ann')
-  await call(Endpoint.Share, 'bob')
+  await call(Endpoint.Share, 'ann', {})
+  await call(Endpoint.Share, 'bob', {})
   const [thread, ...replies] = comments
   assert.deepEqual(
     {parent: thread?.parent, asUser: thread?.asUser, sticky: thread?.sticky},
@@ -321,4 +343,45 @@ test('weekend posts carry the theme in the title', async () => {
 test('404', async () => {
   assert.equal((await fetch(url)).status, 404)
   assert.equal((await fetch(`${url}/${Endpoint.Cut}`)).status, 404)
+})
+
+/** Just the header the server checks, which is all a card needs here. */
+function fakePng(width: number, height: number): string {
+  const png = Buffer.alloc(33)
+  Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').copy(png)
+  png.writeUInt32BE(width, 16)
+  png.writeUInt32BE(height, 20)
+  return `data:image/png;base64,${png.toString('base64')}`
+}
+
+test('the result card is uploaded and shown in the reply', async () => {
+  await call(Endpoint.Cut, 'ann', {cut: perfect(1)})
+  const image = fakePng(Card.width, Card.height)
+  assert.equal((await call(Endpoint.Share, 'ann', {image})).status, 200)
+  assert.deepEqual(uploads, [image])
+  const reply = comments.find(c => c.asUser)
+  assert.deepEqual(reply?.images, ['https://media/1'])
+  assert.match(reply?.text ?? '', /★★★★★/)
+})
+
+test('a picture that is not a card is refused', async () => {
+  await call(Endpoint.Cut, 'ann', {cut: perfect(1)})
+  for (const image of [
+    fakePng(Card.width + 1, Card.height),
+    'data:image/jpeg;base64,AAAA',
+    'https://example.com/cat.png',
+  ])
+    assert.equal((await call(Endpoint.Share, 'ann', {image})).status, 400)
+  assert.equal(uploads.length, 0)
+  assert.equal(comments.filter(c => c.asUser).length, 0)
+})
+
+test('a failed upload still posts the review', async () => {
+  failUploads = true
+  await call(Endpoint.Cut, 'ann', {cut: perfect(1)})
+  const image = fakePng(Card.width, Card.height)
+  assert.equal((await call(Endpoint.Share, 'ann', {image})).status, 200)
+  const reply = comments.find(c => c.asUser)
+  assert.deepEqual(reply?.images, [])
+  assert.match(reply?.text ?? '', /★★★★★/)
 })

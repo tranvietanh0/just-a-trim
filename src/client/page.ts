@@ -2,7 +2,7 @@ import type {Customer} from '../shared/customer.ts'
 import {growHair, type Haircut, type Strand, stars} from '../shared/hair.ts'
 import {drawScene, type Mood, type Scene, StillPose} from './draw.ts'
 
-const PhotoFuzz = 0.015
+export const PhotoFuzz = 0.015
 export const PhotoZoom = 1.22
 
 export const $ = <T extends HTMLElement>(id: string): T => {

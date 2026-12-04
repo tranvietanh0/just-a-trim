@@ -4,6 +4,7 @@ import {
   Endpoint,
   EndpointMethod,
   type ErrorRsp,
+  type ShareReq,
   type ShareRsp,
   type ShopRsp,
   type VoteReq,
@@ -37,4 +38,4 @@ export const fetchShop = () => call<ShopRsp>(Endpoint.Shop)
 export const fetchWall = () => call<WallRsp>(Endpoint.Wall)
 export const sendCut = (req: CutReq) => call<CutRsp>(Endpoint.Cut, req)
 export const sendVote = (req: VoteReq) => call<VoteRsp>(Endpoint.Vote, req)
-export const sendShare = () => call<ShareRsp>(Endpoint.Share)
+export const sendShare = (req: ShareReq) => call<ShareRsp>(Endpoint.Share, req)

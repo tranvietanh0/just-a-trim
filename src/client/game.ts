@@ -24,6 +24,7 @@ import {
   themeFor,
 } from '../shared/weekend.ts'
 import {BladeNames, Blades} from './blades.ts'
+import {card} from './card.ts'
 import {
   drawScene,
   FloorY,
@@ -449,7 +450,10 @@ async function share(): Promise<void> {
   const button = $<HTMLButtonElement>('share')
   button.disabled = true
   button.textContent = 'Posting…'
-  const rsp = await sendShare()
+  const image = shop?.mine
+    ? card(customer, shop.mine.cut, shop.mine.score)
+    : undefined
+  const rsp = await sendShare({image})
   if (rsp.ok && shop?.mine) shop.mine.shared = true
   showStanding()
   if (!rsp.ok) $('standing').textContent = rsp.error

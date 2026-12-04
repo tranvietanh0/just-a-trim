@@ -1,14 +1,17 @@
-import {context, reddit} from '@devvit/web/server'
+import {RichTextBuilder} from '@devvit/shared-types/richtext/RichTextBuilder.js'
+import {context, media, reddit} from '@devvit/web/server'
 import type {
   CutReq,
   CutRsp,
   Request,
+  ShareReq,
   ShareRsp,
   ShopRsp,
   VoteReq,
   VoteRsp,
   WallRsp,
 } from '../shared/api.ts'
+import {Card} from '../shared/api.ts'
 import {awardBadges} from '../shared/badges.ts'
 import {type Customer, dailyCustomer, dayNumber} from '../shared/customer.ts'
 import {
@@ -160,18 +163,19 @@ export async function castVote(req: VoteReq): Promise<VoteRsp> {
 }
 
 /** Comments as the player, only ever from their own tap on Share. */
-export async function shareCut(): Promise<ShareRsp> {
+export async function shareCut(req: ShareReq): Promise<ShareRsp> {
   const day = postDay()
   const {id} = player()
   const {postId} = context
   if (!postId) throw Error('no post to comment on')
+  const image = req.image === undefined ? undefined : checkCard(req.image)
   const mine = await dbGetCut(day, id)
   if (!mine) throw new Refusal(403, 'Cut some hair first.')
   if (!(await dbClaimShare(day, id))) return {shared: true}
   try {
     await reddit.submitComment({
       id: await shareThread(postId),
-      text: brag(await customerOf(day), mine.score),
+      richtext: await result(brag(await customerOf(day), mine.score), image),
       runAs: 'USER',
     })
   } catch (err) {
@@ -217,6 +221,52 @@ async function postShop(day: number): Promise<{url: string}> {
     console.error(`share thread for ${post.id} failed; ${err}`)
   }
   return {url: post.url}
+}
+
+const PngSignature = '89504e470d0a1a0a'
+const PngPrefix = 'data:image/png;base64,'
+/** Far above a real card, which is a few hundred KB at most. */
+const MaxCardBytes = 2_000_000
+
+/**
+ * The card must be a PNG of exactly the size the game draws. The player can
+ * still send any picture of that size; it is posted as them, like any image
+ * they could attach to a comment themselves.
+ */
+export function checkCard(image: string): string {
+  if (!image.startsWith(PngPrefix) || image.length > MaxCardBytes * 1.4)
+    throw new Refusal(400, 'That picture is not a result card.')
+  const png = Buffer.from(image.slice(PngPrefix.length), 'base64')
+  if (
+    png.length > MaxCardBytes ||
+    png.length < 24 ||
+    png.subarray(0, 8).toString('hex') !== PngSignature ||
+    png.readUInt32BE(16) !== Card.width ||
+    png.readUInt32BE(20) !== Card.height
+  )
+    throw new Refusal(400, 'That picture is not a result card.')
+  return image
+}
+
+/** The shared result: the review, then the card when it uploads. */
+async function result(
+  text: string,
+  image: string | undefined,
+): Promise<RichTextBuilder> {
+  const doc = new RichTextBuilder()
+  for (const line of text.split('\n\n'))
+    doc.paragraph(p => {
+      p.text({text: line})
+    })
+  if (!image) return doc
+  try {
+    const {mediaUrl} = await media.upload({url: image, type: 'image'})
+    doc.image({mediaUrl})
+  } catch (err) {
+    // The review alone still beats failing the player's tap.
+    console.error(`card upload failed; ${err}`)
+  }
+  return doc
 }
 
 const ThreadText =

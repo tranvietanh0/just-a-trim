@@ -30,5 +30,8 @@
   },
   "engines": {
     "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "@devvit/shared-types": "0.15.4"
   }
 }

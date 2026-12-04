@@ -47,7 +47,12 @@ export type WallRsp = {
 export type VoteReq = {id: string}
 export type VoteRsp = {votedFor: string}
 
+/** The result card, a PNG data URL the client draws and the server uploads. */
+export type ShareReq = {image?: string}
 export type ShareRsp = {shared: true}
+
+/** Size of the result card; the server refuses any other. */
+export const Card = {width: 960, height: 480}
 
 export type Endpoint = (typeof Endpoint)[keyof typeof Endpoint]
 export const Endpoint = {
